@@ -1,0 +1,49 @@
+# COMMON
+alias uuid="uuidgen | tr -d '\n' | tr '[:upper:]' '[:lower:]' | pbcopy && pbpaste && echo"
+alias who-listens="lsof -iTCP -sTCP:LISTEN -n -P"
+
+# movement
+alias cdroot="cd ~"
+alias cdproj="cdroot && cd Projects"
+alias open-trash="open ~/.Trash"
+
+# WS
+alias tw-refresh="source ~/.zshrc"
+alias tw-refresh-hard="zgen reset && tw-refresh"
+alias tw-alias-edit="nano ${CONFIG_DIR}/zsh/.zsh-alias"
+alias tw-alias-list="view ${CONFIG_DIR}/zsh/.zsh-alias"
+alias tw-source-open="code ${CONFIG_DIR}"
+
+# GIT
+alias to-fresh-master="git stash push && git checkout master && git pull"
+alias refresh-master="git stash push && git checkout master && git pull && git checkout - && git stash pop"
+alias gst="git status"
+alias gc="git checkout"
+alias gp="git pull"
+alias gP="git push"
+alias gc-new-branch="git checkout -b"
+alias gdog="git log --decorate --oneline --graph"
+alias gcwip="git add --all && git commit -m \"WIP\""
+alias gcbwip="gcb wip/$(date +%Y/%m/%d_T_%H%M%S) && gcwip"
+
+# DOCKER
+alias docker-restart="docker-compose down && docker-compose up -d"
+
+# PHOTO MANIPULATION
+alias convert-heic-to-png-current-folder="magick mogrify -monitor -format png *.(heic|HEIC)"
+alias convert-heic-to-jpg-current-folder="magick mogrify -monitor -format jpg *.(heic|HEIC)"
+
+# React Native
+alias simulator-clear-cache="xcrun simctl erase all"
+
+# AZ
+alias az-me="az ad signed-in-user show"
+alias az-subscription-id="az account show --query id -o tsv"
+alias az-my-object-id="az-me | jq -r '.objectId'"
+alias az-my-roles="az role assignment list --all --assignee "$(az-my-object-id)" --include-inherited --include-groups | jq '.[].roleDefinitionName'"
+alias az-my-principal="az-me | jq '.userPrincipalName' | drop-quotes"
+alias az-set-subscription="az account set --subscription"
+alias az-subscription-name="az account show | jq '.name' | drop-quotes"
+
+# OTHER
+alias graphicsmagick="/opt/homebrew/bin/gm" # git merge is defaulted to gm from git plugin so need another alias for this

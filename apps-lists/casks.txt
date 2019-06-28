@@ -1,0 +1,6 @@
+google-chrome # Chrome
+slack
+1password
+iterm2
+postman
+visual-studio-code

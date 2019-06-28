@@ -1,0 +1,18 @@
+TomAnthony/brews/itermocil
+cookiecutter
+kubectx # Kubernetes https://github.com/ahmetb/kubectx
+kubernetes-helm
+kubectl
+gnupg
+git
+git-crypt
+grep
+magic-wormhole
+zsh
+zsh-syntax-highlighting
+zsh-autosuggestions
+zsh-git-prompt
+watchman
+magic-wormhole
+jq
+azure-cli
