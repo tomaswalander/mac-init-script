@@ -86,6 +86,11 @@ loading "Zsh extensions"
 source ${CONFIG_DIR}/zsh/.zsh-extensions
 loaded "Zsh extensions"
 
+### Load Functions
+loading "Zsh functions"
+source ${CONFIG_DIR}/zsh/.zsh-functions
+loaded "Zsh functions"
+
 # Load Cloud Shortcuts
 # source ${CONFIG_DIR}/zsh/.zsh-cloud
 
@@ -97,8 +102,6 @@ loading "zgen"
 source ${CONFIG_DIR}/zsh/.zsh-zgen
 loaded "zgen"
 
-# Init nodenv
-eval "$(nodenv init -)"
 
 # SDK MAN
 export SDKMAN_DIR="${HOME}/.sdkman"

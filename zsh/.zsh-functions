@@ -1,0 +1,58 @@
+# Shell functions that must run in the current shell (they export vars or
+# manage background jobs), so they can't live as scripts in ${CONFIG_DIR}/scripts.
+
+# pbexport VAR [--strip-prefix STR] [--strip-suffix STR] [--trim]
+# Exports the clipboard contents into VAR, optionally stripping a literal
+# prefix/suffix and trimming surrounding whitespace and line breaks.
+#   pbexport SPWPADMIN_BACKSTAGE_TOKEN --strip-prefix "Bearer " --trim
+pbexport() {
+  setopt local_options extended_glob
+  local usage="usage: pbexport VAR [--strip-prefix STR] [--strip-suffix STR] [--trim]"
+  local var="" prefix="" suffix="" trim=0
+
+  while (( $# )); do
+    case "$1" in
+      --strip-prefix) [[ $# -ge 2 ]] || { echo "$usage" >&2; return 2; }; prefix="$2"; shift 2 ;;
+      --strip-suffix) [[ $# -ge 2 ]] || { echo "$usage" >&2; return 2; }; suffix="$2"; shift 2 ;;
+      --trim) trim=1; shift ;;
+      -h|--help) echo "$usage"; return 0 ;;
+      -*) echo "pbexport: unknown option $1" >&2; echo "$usage" >&2; return 2 ;;
+      *)
+        [[ -z "$var" ]] || { echo "pbexport: unexpected argument $1" >&2; return 2; }
+        var="$1"; shift ;;
+    esac
+  done
+
+  [[ -n "$var" ]] || { echo "$usage" >&2; return 2; }
+  [[ "$var" =~ '^[A-Za-z_][A-Za-z0-9_]*$' ]] || { echo "pbexport: invalid variable name: $var" >&2; return 2; }
+
+  local value
+  value="$(pbpaste; printf x)"   # sentinel keeps trailing newlines intact
+  value="${value%x}"
+
+  # Trim before and after stripping so "  Bearer abc\n" works either way.
+  if (( trim )); then
+    value="${value##[[:space:]]#}"; value="${value%%[[:space:]]#}"
+  fi
+  [[ -n "$prefix" ]] && value="${value#"$prefix"}"
+  [[ -n "$suffix" ]] && value="${value%"$suffix"}"
+  if (( trim )); then
+    value="${value##[[:space:]]#}"; value="${value%%[[:space:]]#}"
+  fi
+
+  export "$var=$value"
+  echo "exported $var (${#value} chars)"
+}
+
+# brb: keep the Mac awake (so jobs keep running), then lock the screen.
+brb() {
+  pkill -x caffeinate 2>/dev/null
+  caffeinate -dims &>/dev/null &!
+  # Lock screen (⌃⌘Q). Needs Accessibility permission for the terminal app.
+  osascript -e 'tell application "System Events" to keystroke "q" using {control down, command down}'
+}
+
+# back: stop caffeinating after brb.
+back() {
+  pkill -x caffeinate && echo "decaffeinated"
+}
