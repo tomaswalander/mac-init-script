@@ -4,7 +4,6 @@
 kube-help() {
     echo '
     ### Login (Requires preset config for individual cloud)
-# Azure:        "kube-az {registry}" will log you in to Azure and switch to registry.
 # Google Cloud: "kube-gcp {project} {cluster} [zone:europe-west1-c]" will set current project and switch to cluster.
 
     ### Commands
@@ -31,20 +30,6 @@ kube-gcp() {
 }
 
 
-### Azure: Login to Azure and set cluster
-kube-az() {
-    local registry=$1
-    if [ -z $registry ]; then
-        echo "# MISSING REGISTRY!"
-        echo "=> Please define which azure registry to login to!"
-        echo "$ kube-az myregistry"
-        return
-    fi
-    az login
-    echo "# Successfully logged in to Azure"
-    echo "-> Connecting to ${registry}"
-    az acr login -n $registry
-}
 
 kube-ns() {
     if [ -z $1 ]; then

@@ -36,14 +36,5 @@ alias convert-heic-to-jpg-current-folder="magick mogrify -monitor -format jpg *.
 # React Native
 alias simulator-clear-cache="xcrun simctl erase all"
 
-# AZ
-alias az-me="az ad signed-in-user show"
-alias az-subscription-id="az account show --query id -o tsv"
-alias az-my-object-id="az-me | jq -r '.objectId'"
-alias az-my-roles="az role assignment list --all --assignee "$(az-my-object-id)" --include-inherited --include-groups | jq '.[].roleDefinitionName'"
-alias az-my-principal="az-me | jq '.userPrincipalName' | drop-quotes"
-alias az-set-subscription="az account set --subscription"
-alias az-subscription-name="az account show | jq '.name' | drop-quotes"
-
 # OTHER
 alias graphicsmagick="/opt/homebrew/bin/gm" # git merge is defaulted to gm from git plugin so need another alias for this
