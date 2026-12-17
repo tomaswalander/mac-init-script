@@ -1,0 +1,97 @@
+#!/bin/bash
+# Fast-forwards the git root of each repo in ~/.config/git-root-sync/repos.
+# The git root is reserved for master; all work happens in worktrees.
+# Run by launchd (see com.tomasperaxelw.git-root-sync.plist, installed by install.sh)
+set -uo pipefail
+export PATH="/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin"
+export GIT_TERMINAL_PROMPT=0
+export GIT_SSH_COMMAND="ssh -o BatchMode=yes -o ConnectTimeout=20"
+
+CONF="$HOME/.config/git-root-sync/repos"
+LOG="$HOME/Library/Logs/git-root-sync.log"
+STAMP="$HOME/.config/git-root-sync/last-success-day"
+
+log() { echo "$(date '+%F %T') $*" >> "$LOG"; }
+notify() { # title, message, sound(optional)
+  local s=""; [ -n "${3:-}" ] && s=" sound name \"$3\""
+  osascript -e "display notification \"$2\" with title \"$1\"$s" >/dev/null 2>&1
+}
+
+sync_repo() {
+  local repo="${1/#\~/$HOME}"
+  cd "$repo" 2>/dev/null || { echo "missing dir"; return 1; }
+  [ "$(git rev-parse --show-toplevel 2>/dev/null)" = "$(pwd -P)" ] || { echo "not a git root"; return 1; }
+  local gd; gd="$(git rev-parse --git-dir)"
+  local b; b="$(git symbolic-ref --short -q HEAD)" || { echo "detached HEAD"; return 1; }
+  case "$b" in master|main) ;; *) echo "on branch '$b', expected master"; return 1;; esac
+  for f in MERGE_HEAD CHERRY_PICK_HEAD rebase-merge rebase-apply index.lock; do
+    [ -e "$gd/$f" ] && { echo "git operation in progress ($f)"; return 1; }
+  done
+  [ -z "$(git status --porcelain --untracked-files=no)" ] || { echo "uncommitted changes"; return 1; }
+  git fetch --quiet origin "$b" 2>&1 || { echo "fetch failed"; return 1; }
+  local ahead; ahead="$(git rev-list --count "origin/$b..HEAD")"
+  [ "$ahead" = 0 ] || { echo "$ahead local commit(s) not on origin/$b"; return 1; }
+  local before; before="$(git rev-parse --short HEAD)"
+  git merge --ff-only --quiet "origin/$b" 2>&1 || { echo "fast-forward failed"; return 1; }
+  echo "ok $before -> $(git rev-parse --short HEAD)"
+}
+
+# ---- viewer subcommands: `git-root-sync log [N]`, `git-root-sync status [RUNS]` ----
+R=$'\e[31m'; Y=$'\e[33m'; B=$'\e[34m'; G=$'\e[32m'; D=$'\e[2m'; X=$'\e[0m'
+classify() { # message -> updated|unchanged|skipped|failed
+  case "$1" in
+    ok\ *) read -r _ a _ b <<<"$1"; [ "$a" = "$b" ] && echo unchanged || echo updated ;;
+    "uncommitted changes"|on\ branch*|"detached HEAD"|"git operation in progress"*|*"local commit(s)"*) echo skipped ;;
+    *) echo failed ;;
+  esac
+}
+color() { case "$1" in updated) echo "$G";; unchanged) echo "$B";; skipped) echo "$Y";; *) echo "$R";; esac; }
+if [ "${1:-}" = log ]; then
+  tail -n "${2:-20}" "$LOG" | while IFS= read -r l; do
+    msg="${l#*: }"; c="$(color "$(classify "$msg")")"
+    echo "${D}${l%% \~*}${X} ${c}${l#* * }${X}"
+  done
+  exit 0
+fi
+if [ "${1:-}" = status ]; then
+  runs="${2:-22}"
+  info="$(launchctl print "gui/$(id -u)/com.tomasperaxelw.git-root-sync" 2>/dev/null)"
+  if [ -z "$info" ]; then echo "${R}job not loaded (run grs-resume)${X}"; else
+    st="$(awk -F' = ' '/^\tstate =/{print $2; exit}' <<<"$info")"
+    ex="$(awk -F' = ' '/^\tlast exit code =/{print $2; exit}' <<<"$info")"
+    [ "$ex" = 0 ] && ec="$G" || ec="$R"
+    echo "job: $st, last exit: ${ec}${ex}${X}  (last run $(tail -1 "$LOG" | cut -c1-16))"
+  fi
+  echo
+  while IFS= read -r repo; do
+    repo="${repo%%#*}"; repo="$(echo "$repo" | xargs)"; [ -z "$repo" ] && continue
+    lines="$(grep -F " $repo: " "$LOG" | tail -n "$runs")"
+    [ -z "$lines" ] && { echo "  ${D}$repo: no runs yet${X}"; continue; }
+    last="$(tail -1 <<<"$lines")"; msg="${last#*: }"; cls="$(classify "$msg")"
+    total="$(wc -l <<<"$lines" | xargs)"; upd=0
+    while IFS= read -r l; do [ "$(classify "${l#*: }")" = updated ] && upd=$((upd+1)); done <<<"$lines"
+    warn=""
+    [ "$total" -ge "$runs" ] && [ "$upd" -eq 0 ] && warn=" ${R}⚠ no update in last $runs runs${X}"
+    printf '  %s%-36s %s%s\n' "$(color "$cls")" "$repo" "$cls: $msg${X}" "$warn"
+  done < "$CONF"
+  exit 0
+fi
+
+failed=(); n=0
+while IFS= read -r line; do
+  line="${line%%#*}"; line="$(echo "$line" | xargs)"; [ -z "$line" ] && continue
+  n=$((n+1))
+  out="$(sync_repo "$line" 2>&1)"; rc=$?
+  log "$line: $(echo "$out" | tr "\r" "\n" | tail -1)"
+  [ $rc -ne 0 ] && failed+=("$(basename "$line"): $(echo "$out" | tail -1)")
+done < "$CONF"
+
+if [ ${#failed[@]} -gt 0 ]; then
+  notify "git-root-sync failed (${#failed[@]}/$n)" "$(printf '%s; ' "${failed[@]}" | sed 's/"/\\"/g')" "Basso"
+  exit 1
+fi
+today="$(date +%F)"
+if [ "$(cat "$STAMP" 2>/dev/null)" != "$today" ]; then
+  echo "$today" > "$STAMP"
+  notify "git-root-sync" "All $n repos up to date (first run today)"
+fi

@@ -1,0 +1,6 @@
+# Copied to ~/.config/git-root-sync/repos by install.sh (machine-local; edit with grs-repos).
+# One repo git root per line. Root must be on master/main; work only in worktrees.
+~/src/backend
+~/src/client
+~/src/data
+~/Projects/mac-config

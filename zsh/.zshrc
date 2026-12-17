@@ -115,3 +115,5 @@ loaded "alias"
 end=$(date +%s)
 
 printf "\033[34;1m Loaded defaults: \033[0m $((($end-$start) % 60))s\n"
+
+source ${CONFIG_DIR}/git-root-sync/aliases.zsh
